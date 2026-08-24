@@ -1,112 +1,174 @@
 from dataclasses import field
+
 import flet as ft 
 
-def main(pagina: ft.Page):
-    pagina.title = "Calc App"
+
     
-    pagina.horizontal_alignment = ft.CrossAxisAlignment.CENTER
-    pagina.VERTICAL_alignment = ft.MainAxisAlignment.CENTER
-    resultado = ft.Text(value="0", color=ft.Colors.WHITE, size=20)
+@ft.control
+class CalcButton (ft.Button):
+    expand: int = field(default_factory=lambda: 1)
     
-    operando_1 = None
-    operador = None
-    nuevo_numero = True
+@ft.control
+class DigitButton (CalcButton):
+    bgcolor: ft.Colors = ft.Colors.PURPLE_200
+    color: ft.Colors = ft.Colors.BLACK
+
+@ft.control
+class ActionButton (CalcButton):
+    bgcolor: ft.Colors = ft.Colors.PURPLE
+    color: ft.Colors = ft.Colors.WHITE
     
-    def boton_presionando(evento):
-        nonlocal operando_1, operador, nuevo_numero
-        dato = evento.control.content 
+@ft.control
+class ExtraActionButton (CalcButton):
+    bgcolor: ft.Colors = ft.Colors.PURPLE_100
+    color: ft.Colors = ft.Colors.BLACK
+    
+
+@ft.control
+class CalculatorApp (ft.Container):
+    def init (self): 
+        self.reset()
+        self.width = 350
+        self.bgcolor = ft.Colors.PURPLE_300
+        self.border_radius = ft.BorderRadius.all (20)
+        self.padding = 20
+        self.result = ft.Text (value = "0", color = ft.Colors.WHITE, size = 20)
         
-        if dato == "AC":
-            resultado.value = "0"
-            operando_1 = None
-            operador = None
-            nuevo_numero = True
-        elif dato.isdigit():
-            resultado.value = dato if nuevo_numero else resultado.value + dato
-            nuevo_numero = False
-        elif dato == "+":
-            operando_1 = float(resultado.value)
-            operador = dato 
-            nuevo_numero = True 
-        elif dato == "=" and operador == "+" and operando_1 is not None:
-            resultado.value = str(operando_1 + float(resultado.value)) 
-            operando_1 = None
-            operador = None
-            nuevo_numero = True
+        self.content = ft.Column (
+            controls = [
+            ft.Row (
+                controls = [self.result], 
+                alignment = ft.MainAxisAlignment.END
+            ),
             
-        pagina.update()
+            ft.Row (
+                controls = [
+                    ExtraActionButton (content = "AC", on_click = self.button_clicked), 
+                    ExtraActionButton (content = "+/-", on_click = self.button_clicked), 
+                    ExtraActionButton (content = "%", on_click = self.button_clicked), 
+                    ActionButton (content = "/", on_click = self.button_clicked),
+                ]
+            ),
+            
+            ft.Row (
+                controls = [
+                    DigitButton (content = "7", on_click = self.button_clicked), 
+                    DigitButton (content = "8", on_click = self.button_clicked), 
+                    DigitButton (content = "9", on_click = self.button_clicked), 
+                    ActionButton (content = "*", on_click = self.button_clicked)
+                ]
+            ),
+            
+            ft.Row (
+                controls = [
+                    DigitButton (content = "4", on_click = self.button_clicked), 
+                    DigitButton (content = "5", on_click = self.button_clicked), 
+                    DigitButton (content = "6", on_click = self.button_clicked), 
+                    ActionButton (content = "-", on_click = self.button_clicked)
+                ]
+            ),
+            
+            ft.Row (
+                controls = [
+                    DigitButton (content = "1", on_click = self.button_clicked), 
+                    DigitButton (content = "2", on_click = self.button_clicked), 
+                    DigitButton (content = "3", on_click = self.button_clicked), 
+                    ActionButton (content = "+", on_click = self.button_clicked)
+                ]
+            ),
+            
+            ft.Row (
+                controls = [
+                    DigitButton (content = "0", expand = 2, on_click = self.button_clicked), 
+                    DigitButton (content = ".", on_click = self.button_clicked), 
+                    ActionButton (content = "=", on_click = self.button_clicked)
+                ]
+            ),
+        ]
+    )
+
+    def button_clicked (self, e):
+        data = e.control.content
+        print (f"Button clicked with data = {data}")
+        if self.result.value == "Error" or data == "AC":
+            self.result.value = "0"
+            self.reset ()
+            
+        elif data in ("1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "."):
+            if self.result.value == "0" or self.new_operand:
+                self.result.value = data
+                self.new_operand = False
+                
+            else:
+                self.result.value = self.result.value + data
+            
+        elif data in ("+", "-", "*", "/"):
+            self.result.value = self.calculate(
+                self.operand1, float(self.result.value), self.operator
+            )
+            self.operator = data
+            if self.result.value == "Error":
+                self.operand1 = 0
+                
+            else:
+                self.operand1 = float (self.result.value)
+                
+            self.new_operand = True
+
+        elif data in ("="):
+            self.result.value = self.calculate (
+                self.operand1, float (self.result.value), self.operator
+            )
+            self.reset()
+            
+        elif data in ("%"):
+            self.result.value = float (self.result.value) / 100
+            self.reset ()
+            
+        elif data in ("+/-"):
+            if float (self.result.value) > 0:
+                self.result.value = "-" + str (self.result.value)
+                
+            elif float(self.result.value) < 0:
+                self.result.value = str (
+                    self.format_number (abs (float (self.result.value)))
+                )
+                
+            self.update ()
+    
+    def format_number (self, num):
+        if num % 1 == 0:
+            return int(num)
         
-    @ft.control
-    class CalcButton(ft.Button):
-        expan: int = field(default_factory=lambda: 1)
-    
-    @ft.control
-    class DigitButton(CalcButton):
-        bgcolor: ft.Colors = ft.Colors.WHITE_24
-        color: ft.Colors = ft.Colors.WHITE
-    
-    @ft.control
-    class ActionButton(CalcButton):
-        bgcolor: ft.Colors = ft.Colors.PURPLE_200
-        color: ft.Colors = ft.Colors.WHITE
-    
-    @ft.control
-    class ExtraActionButton(CalcButton):
-        bgcolor: ft.Colors = ft.Colors.PURPLE_50
-        color: ft.Colors = ft.Colors.BLACK
+        else:
+            return num
         
-    fila_pantalla = ft.Row(controls=[resultado], alignment=ft.MainAxisAlignment.END)
-    
-    fila_1 = ft.Row(
-        controls=[
-            ExtraActionButton(content="AC", on_click=boton_presionando), 
-            ExtraActionButton(content="+/-",  on_click=boton_presionando), 
-            ExtraActionButton(content="%",  on_click=boton_presionando), 
-            ActionButton(content="/",  on_click=boton_presionando),
-        ],
-    )
-    
-    fila_2 = ft.Row(
-        controls=[
-            DigitButton(content="7",  on_click=boton_presionando), 
-            DigitButton(content="8",  on_click=boton_presionando), 
-            DigitButton(content="9",  on_click=boton_presionando), 
-            ActionButton(content="*",  on_click=boton_presionando),
-            ],
-    )
-    
-    fila_3 = ft.Row(
-        controls=[
-            DigitButton(content="4",  on_click=boton_presionando), 
-            DigitButton(content="5",  on_click=boton_presionando), 
-            DigitButton(content="6",  on_click=boton_presionando), 
-            ActionButton(content="-",  on_click=boton_presionando),
-            ],
-    )
-    
-    fila_4 = ft.Row(
-        controls=[
-            DigitButton(content="1",  on_click=boton_presionando), 
-            DigitButton(content="2",  on_click=boton_presionando), 
-            DigitButton(content="3",  on_click=boton_presionando), 
-            ActionButton(content="+",  on_click=boton_presionando),
-        ],
-    )
-    fila_5 = ft.Row(
-        controls=[
-            DigitButton(content="0", expand=2, on_click=boton_presionando), 
-            DigitButton(content=".",  on_click=boton_presionando), 
-            ActionButton(content="=",  on_click=boton_presionando),
-        ],
-    )
-    
-    contenido_calculadora = ft.Column(
-        controls=[fila_pantalla, fila_1, fila_2, fila_3, fila_4, fila_5]
-    )
-    
-    pagina.add(ft.Container(width=350, bgcolor=ft.Colors.PURPLE_100,
-        border_radius=ft.BorderRadius.all(20), padding=20,
-        content=contenido_calculadora))
-    
-if __name__ == "__main__":
-    ft.run(main)
+    def calculate (self, operand1, operand2, operator):
+        if operator == "+":
+            return self.format_number (operand1 + operand2)
+        
+        elif operator == "-":
+            return self.format_number (operand1 - operand2)
+        
+        elif operator == "*":
+            return self.format_number (operand1 * operand2)
+        
+        elif operator == "/":
+            if operand2 == 0:
+                return "Error"
+            
+            else:
+                return self.format_number (operand1 / operand2)
+            
+    def reset (self):
+        self.operator = "+"
+        self.operand1 = 0
+        self.new_operand = True
+        
+def main(page: ft.Page):
+    page.title = "Calc App"
+    calc = CalculatorApp ()
+    #calc2 = CalculatorApp ()
+    page.add (calc)
+
+ft.run (main)
